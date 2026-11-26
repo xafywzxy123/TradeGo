@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>交易日志</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--line:#334155;--text:#e2e8f0;--mute:#94a3b8;--green:#22c55e;--red:#ef4444;--blue:#3b82f6}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;padding-bottom:env(safe-area-inset-bottom)}
+#app{max-width:900px;margin:0 auto;padding:12px 12px 90px}
+h2{font-size:18px;margin:8px 0 12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.row>*{flex:1;min-width:110px}
+label{display:block;font-size:12px;color:var(--mute);margin:8px 0 3px}
+input,select,textarea,button{font:inherit;color:var(--text);background:#0b1220;border:1px solid var(--line);border-radius:8px;padding:9px 10px;width:100%}
+textarea{min-height:80px;resize:vertical}
+button{cursor:pointer;background:var(--blue);border:0;font-weight:600}
+button.ghost{background:transparent;border:1px solid var(--line);color:var(--text)}
+button.danger{background:var(--red)}
+.seg{display:flex;gap:6px;margin-bottom:10px}
+.seg button{background:var(--card);border:1px solid var(--line);padding:7px 0}
+.seg button.on{background:var(--blue);border-color:var(--blue)}
+.nav{position:fixed;left:0;right:0;bottom:0;background:#0b1220;border-top:1px solid var(--line);display:flex;padding:6px 8px calc(6px + env(safe-area-inset-bottom));gap:8px;z-index:5}
+.nav button{background:transparent;color:var(--mute);border:0;padding:8px 0}
+.nav button.on{color:#fff}
+.nav button.add{background:var(--blue);color:#fff;border-radius:10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin-bottom:10px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px}
+.kpi small{color:var(--mute);display:block}
+.kpi b{font-size:19px}
+.win,.pos{color:var(--green)}.loss,.neg{color:var(--red)}.flat{color:var(--mute)}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:7px 4px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left}
+.tbox{overflow-x:auto}
+.item{display:flex;justify-content:space-between;gap:8px;cursor:pointer}
+.tag{display:inline-block;font-size:11px;padding:1px 6px;border-radius:6px;background:#0b1220;border:1px solid var(--line);color:var(--mute);margin-right:4px}
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.slot{border:1px dashed var(--line);border-radius:10px;min-height:120px;display:flex;align-items:center;justify-content:center;text-align:center;color:var(--mute);font-size:13px;cursor:pointer;overflow:hidden;padding:4px}
+.slot.active{border-color:var(--blue)}
+.slot img{width:100%;max-height:260px;object-fit:contain;border-radius:8px}
+#viewer{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;z-index:10}
+#viewer img{max-width:96vw;max-height:96vh}
+.err{color:var(--red);font-size:13px;margin-top:6px}
+#chart{height:240px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div id="viewer" onclick="this.style.display='none'"><img id="viewerImg"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
