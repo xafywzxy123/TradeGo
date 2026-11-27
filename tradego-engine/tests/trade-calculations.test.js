@@ -185,4 +185,35 @@ function close(actual, expected, message) {
   close(result.maxDrawdownPercent, 40 / 1100);
 }
 
+// 空值不能被误判为手动输入的 0
+{
+  const result = calculateTrade({
+    symbol: "BTCUSD",
+    direction: "long",
+    entryPrice: 60000,
+    exitPrice: 60100,
+    initialStopLoss: 59900,
+    lots: 0.1,
+    quoteToAccountRate: 1,
+    manualNetPnl: null,
+    manualGrossPnl: null,
+    manualInitialRisk: null
+  });
+
+  close(result.grossPnl, 10, "Null manual gross should use calculated gross");
+  close(result.netPnl, 10, "Null manual net should use calculated net");
+  close(result.initialRisk, 10, "Null manual risk should use calculated risk");
+  close(result.r, 1, "Null manual values should preserve R");
+}
+
+// 缺少 R 值的交易不能被当作 0R 纳入平均 R
+{
+  const stats = summarize([
+    { netPnl: 100, r: 2 },
+    { netPnl: -50, r: null }
+  ]);
+
+  close(stats.averageR, 2, "Missing R should be excluded from average R");
+}
+
 console.log("TradeGo calculation tests completed.");
