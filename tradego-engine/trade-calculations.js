@@ -1,9 +1,10 @@
-
 (function (root, factory) {
   const api = factory();
+
   if (typeof module === "object" && module.exports) {
     module.exports = api;
   }
+
   if (root) {
     root.TradeGoCalculations = api;
   }
@@ -218,9 +219,15 @@
   }
 
   function summarize(trades) {
+    // 只统计有有效净盈亏的已完成交易
     const closed = trades
-      .map(t => t.calculated || t)
-      .filter(t => t.netPnl !== null && t.netPnl !== undefined);
+      .map(t => t && (t.calculated || t))
+      .filter(t => t && number(t.netPnl) !== null)
+      .map(t => ({
+        ...t,
+        netPnl: number(t.netPnl),
+        r: number(t.r)
+      }));
 
     const wins = closed.filter(t => t.netPnl > 0);
     const losses = closed.filter(t => t.netPnl < 0);
@@ -231,7 +238,7 @@
     const netProfit = totalProfit - totalLoss;
 
     const validR = closed
-      .map(t => number(t.r))
+      .map(t => t.r)
       .filter(v => v !== null);
 
     const winningR = validR.filter(v => v > 0);
@@ -244,32 +251,98 @@
     const avgWin = average(wins.map(t => t.netPnl));
     const avgLoss = average(losses.map(t => Math.abs(t.netPnl)));
 
+    // 连续盈亏统计：按照传入的交易顺序计算
+    // 盈利、亏损、保本分别处理；保本会中断连续状态
+    let currentStreakType = null;
+    let currentStreakCount = 0;
+    let maxConsecutiveWins = 0;
+    let maxConsecutiveLosses = 0;
+
+    closed.forEach(trade => {
+      let type = null;
+
+      if (trade.netPnl > 0) {
+        type = "win";
+      } else if (trade.netPnl < 0) {
+        type = "loss";
+      }
+
+      if (type === null) {
+        currentStreakType = null;
+        currentStreakCount = 0;
+        return;
+      }
+
+      if (type === currentStreakType) {
+        currentStreakCount += 1;
+      } else {
+        currentStreakType = type;
+        currentStreakCount = 1;
+      }
+
+      if (type === "win") {
+        maxConsecutiveWins = Math.max(
+          maxConsecutiveWins,
+          currentStreakCount
+        );
+      } else {
+        maxConsecutiveLosses = Math.max(
+          maxConsecutiveLosses,
+          currentStreakCount
+        );
+      }
+    });
+
     return {
       totalTrades: closed.length,
       winCount: wins.length,
       lossCount: losses.length,
       flatCount: flats.length,
+
       winRate: wins.length + losses.length
         ? wins.length / (wins.length + losses.length)
         : null,
+
       profitFactor: totalLoss > 0
         ? totalProfit / totalLoss
         : totalProfit > 0 ? Infinity : null,
+
       averageWin: avgWin,
       averageLoss: avgLoss,
+
       averageWinLossRatio: avgWin !== null && avgLoss > 0
         ? avgWin / avgLoss
         : null,
+
       netProfit,
+
       expectancyMoney: closed.length
         ? netProfit / closed.length
         : null,
+
       averageR: average(validR),
       averageWinR: average(winningR),
       averageLossR: average(losingR),
+
       totalProfitR: winningR.reduce((s, v) => s + v, 0),
       totalLossR: losingR.reduce((s, v) => s + v, 0),
-      expectancyR: average(validR)
+
+      expectancyR: average(validR),
+
+      // 新增连续盈亏指标
+      maxConsecutiveWins,
+      maxConsecutiveLosses,
+
+      currentStreakType,
+      currentStreakCount,
+
+      currentWinStreak: currentStreakType === "win"
+        ? currentStreakCount
+        : 0,
+
+      currentLossStreak: currentStreakType === "loss"
+        ? currentStreakCount
+        : 0
     };
   }
 
