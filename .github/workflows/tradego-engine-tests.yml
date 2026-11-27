@@ -1,0 +1,30 @@
+
+name: TradeGo Calculation Engine Tests
+
+on:
+  push:
+    branches:
+      - feature/trade-calculation-engine
+
+  pull_request:
+    branches:
+      - main
+
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: Run calculation tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Run TradeGo calculation tests
+        run: node tradego-engine/tests/trade-calculations.test.js
