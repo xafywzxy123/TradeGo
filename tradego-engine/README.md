@@ -1,59 +1,232 @@
-
 # TradeGo Calculation Engine
 
-TradeGo 独立交易计算引擎。
+TradeGo is a personal trading journal and backtesting tool.
 
-## 当前支持
+This module provides independent trading calculations, broker-specific instrument specifications, and automated tests.
 
-- XAUUSD 黄金
-- BTCUSD 比特币
-- ETHUSD 以太坊
-- 多空方向盈亏计算
-- 毛盈亏与净盈亏
-- 手续费、点差、滑点、隔夜利息
-- 初始计划风险金额
-- R 值
-- 胜率
-- 盈利因子（PF）
-- 平均盈亏比
-- 金额期望值
-- 平均 R
-- 盈利 R 与亏损 R
-- 最大回撤
+The calculation engine is currently developed independently and has not yet been integrated into the website frontend.
 
-## 重要计算原则
+## 1. Project Structure
 
-1. 所有统计以最终净盈亏为基础。
-2. R 值以开仓时的初始计划风险为基准。
-3. 移动止损不会改变历史初始风险。
-4. 缺少合约规格或汇率时，不猜测计算结果。
-5. 手动录入净盈亏时，优先使用手动数值。
-6. 点差和滑点如果已经包含在实际成交价格中，不应重复扣除。
-7. 保本交易不计入胜率分母。
+```text
+TradeGo/
+├── broker-instruments.js
+├── broker-calculation-adapter.js
+└── tradego-engine/
+    ├── trade-calculations.js
+    ├── README.md
+    └── tests/
+        ├── trade-calculations.test.js
+        └── broker-instruments.test.js
+```
 
-## 默认合约规格
+## 2. Calculation Engine
 
-| 品种 | 合约数量 | 小数位数 |
-|---|---:|---:|
-| XAUUSD | 100 | 2 |
-| BTCUSD | 1 | 2 |
-| ETHUSD | 1 | 1 |
+File:
 
-以上是初始配置，不代表永久固定的经纪商规格。应以 TMGM MT5 实际合约规格为准，并允许用户修改。
+`tradego-engine/trade-calculations.js`
 
-## 文件结构
+Main functions:
 
-- trade-calculations.js：计算引擎
-- tests/trade-calculations.test.js：自动测试
+- `calculateTrade(trade, overrides)`
+- `calculateGrossPnl(trade, instrument)`
+- `calculateNetPnl(trade, grossPnl)`
+- `calculateInitialRisk(trade, instrument)`
+- `summarize(trades)`
+- `calculateDrawdown(trades, initialEquity, cashFlows)`
 
-## 测试
+### Main calculation results
 
-使用 Node.js 运行：
+- Gross PnL
+- Net PnL
+- Initial risk
+- R multiple
+- Win / loss / breakeven classification
+- Profit factor
+- Win rate
+- Average win
+- Average loss
+- Average win/loss ratio
+- Expectancy
+- Average R
+- Average winning R
+- Average losing R
+- Total profit R
+- Total loss R
+- Maximum consecutive wins
+- Maximum consecutive losses
+- Current winning or losing streak
+- Maximum drawdown
 
-node tests/trade-calculations.test.js
+## 3. Broker Instrument Specifications
 
-## 当前状态
+File:
 
-本模块尚未接入 TradeGo 正式网站。
+`broker-instruments.js`
 
-在完成代码审查、测试和数据兼容性检查之前，不应替换现有网站代码。
+Broker-specific specifications are stored separately from the calculation engine.
+
+The currently configured broker is TMGM.
+
+### TMGM MT5 specifications
+
+| Symbol | Contract Size | Min Lot | Max Lot | Lot Step | Digits |
+|---|---:|---:|---:|---:|---:|
+| XAUUSD | 100 | 0.01 | 80 | 0.01 | 2 |
+| BTCUSD | 1 | 0.01 | 80 | 0.01 | 2 |
+| ETHUSD | 1 | 0.01 | 80 | 0.01 | 1 |
+
+Additional specification:
+
+- Quote currency: USD
+- Trading unit: Lots
+- Demo and live account specifications were confirmed by the user to be identical for these three instruments.
+
+These specifications apply only to the confirmed TMGM MT5 account configuration.
+
+They must not be automatically applied to other MT5 brokers.
+
+## 4. Broker Calculation Adapter
+
+File:
+
+`broker-calculation-adapter.js`
+
+The adapter connects broker-specific instrument specifications with the independent calculation engine.
+
+Main functions:
+
+- `getInstrument(broker, symbol)`
+- `validateLots(broker, symbol, lots)`
+- `calculateTrade(trade, broker)`
+
+The adapter:
+
+- Requires a valid broker name.
+- Requires a supported instrument.
+- Validates minimum lot, maximum lot, and lot step.
+- Rejects unsupported brokers and instruments.
+- Passes the selected broker's instrument specification to the calculation engine.
+
+Unknown brokers must not silently fall back to TMGM specifications.
+
+## 5. PnL Calculation
+
+For price-based calculations:
+
+`Gross PnL = Price Difference × Contract Size × Lots × Quote-to-Account Rate`
+
+For long positions:
+
+`Price Difference = Exit Price - Entry Price`
+
+For short positions:
+
+`Price Difference = Entry Price - Exit Price`
+
+Net PnL accounts for applicable trading costs:
+
+- Commission
+- Spread
+- Slippage
+- Swap
+
+Costs already included in the manually entered PnL must not be deducted again.
+
+Manual net PnL takes priority when supplied.
+
+## 6. Risk and R Multiple
+
+Initial risk is calculated using the entry price and initial stop-loss price, unless a valid manual initial risk is provided.
+
+`R = Net PnL / Initial Risk`
+
+The initial risk must remain based on the original stop-loss risk, not a subsequently moved stop-loss.
+
+## 7. Drawdown and Cash Flows
+
+The drawdown calculation supports:
+
+- Initial account equity
+- Deposits
+- Withdrawals
+- Trading PnL
+- Maximum drawdown
+- Maximum drawdown percentage
+
+Example cash flow:
+
+```js
+{
+  type: "deposit",
+  amount: 500,
+  time: "2026-01-03T10:00:00"
+}
+```
+
+Cash flow amounts are positive numbers. The `type` field determines whether the amount is a deposit or withdrawal.
+
+Deposits and withdrawals are excluded from the trading-performance equity curve.
+
+Actual ending equity includes net cash flow:
+
+`Ending Equity = Initial Equity + Trading PnL + Net Cash Flow`
+
+Important limitations:
+
+- Only trades with valid closing times are included in drawdown calculations.
+- Open-position floating PnL is not included.
+- The current drawdown calculation is not a complete time-weighted return or unitized NAV calculation.
+- Trade order must be chronological for correct streak and drawdown statistics.
+
+## 8. Automated Tests
+
+Test files:
+
+- `tradego-engine/tests/trade-calculations.test.js`
+- `tradego-engine/tests/broker-instruments.test.js`
+
+Run tests locally with Node.js:
+
+```bash
+node tradego-engine/tests/trade-calculations.test.js
+
+node tradego-engine/tests/broker-instruments.test.js
+```
+
+GitHub Actions automatically runs both test files when changes are pushed to the development branch.
+
+## 9. Current Development Status
+
+Completed:
+
+- Independent calculation engine
+- PnL and risk calculations
+- R multiple calculations
+- Trading statistics
+- Consecutive win/loss statistics
+- Drawdown calculations with cash flow support
+- TMGM instrument specifications
+- Broker calculation adapter
+- Automated calculation tests
+- Automated broker instrument tests
+
+Not yet completed:
+
+- Frontend integration
+- Broker and platform selection in the website
+- Trade form integration
+- Historical trade data migration or compatibility verification
+- Frontend display of the new calculation results
+
+The calculation engine and broker adapter are currently independent modules. They are not yet connected to the live TradeGo website.
+
+## 10. Development Principles
+
+- Preserve existing user data.
+- Keep broker specifications separate from calculation logic.
+- Do not assume all MT5 brokers use identical contract specifications.
+- Do not overwrite manually entered net PnL.
+- Reject unsupported or invalid instrument configurations.
+- Test changes before integrating them into the website.
+- Keep all development on the feature branch until integration and regression testing are complete.
