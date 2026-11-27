@@ -219,7 +219,6 @@
   }
 
   function summarize(trades) {
-    // 只统计有有效净盈亏的已完成交易
     const closed = trades
       .map(t => t && (t.calculated || t))
       .filter(t => t && number(t.netPnl) !== null)
@@ -251,8 +250,7 @@
     const avgWin = average(wins.map(t => t.netPnl));
     const avgLoss = average(losses.map(t => Math.abs(t.netPnl)));
 
-    // 连续盈亏统计：按照传入的交易顺序计算
-    // 盈利、亏损、保本分别处理；保本会中断连续状态
+    // 连续盈利和连续亏损统计
     let currentStreakType = null;
     let currentStreakCount = 0;
     let maxConsecutiveWins = 0;
@@ -329,7 +327,6 @@
 
       expectancyR: average(validR),
 
-      // 新增连续盈亏指标
       maxConsecutiveWins,
       maxConsecutiveLosses,
 
@@ -346,27 +343,115 @@
     };
   }
 
-  function calculateDrawdown(trades, initialEquity = 0) {
-    const sorted = [...trades].sort((a, b) => {
-      return new Date(a.exitTime || 0) - new Date(b.exitTime || 0);
+  // 资金流水调整后的最大回撤
+  function calculateDrawdown(trades, initialEquity = 0, cashFlows = []) {
+    const errors = [];
+
+    const startingEquity = number(initialEquity);
+
+    if (startingEquity === null) {
+      errors.push("初始资金无效，暂按 0 计算");
+    }
+
+    const initial = startingEquity === null ? 0 : startingEquity;
+
+    let totalTradingPnl = 0;
+    let netCashFlow = 0;
+
+    const validTrades = [];
+    const flows = [];
+
+    // 整理交易记录
+    (Array.isArray(trades) ? trades : []).forEach((trade, index) => {
+      const item = trade && (trade.calculated || trade);
+      const pnl = item ? number(item.netPnl) : null;
+
+      if (pnl === null) {
+        return;
+      }
+
+      totalTradingPnl += pnl;
+
+      const time = trade && trade.exitTime
+        ? Date.parse(trade.exitTime)
+        : NaN;
+
+      if (!Number.isFinite(time)) {
+        errors.push(
+          `第 ${index + 1} 笔交易缺少有效平仓时间，未参与回撤时间曲线`
+        );
+        return;
+      }
+
+      validTrades.push({
+        time,
+        pnl,
+        index
+      });
     });
 
-    let equity = initialEquity;
-    let peak = initialEquity;
+    // 整理入金和出金记录
+    (Array.isArray(cashFlows) ? cashFlows : []).forEach((flow, index) => {
+      if (!flow) {
+        errors.push(`第 ${index + 1} 条资金流水无效`);
+        return;
+      }
+
+      const amount = number(flow.amount);
+
+      if (amount === null || amount <= 0) {
+        errors.push(`第 ${index + 1} 条资金流水金额必须大于 0`);
+        return;
+      }
+
+      let signedAmount = 0;
+
+      if (flow.type === "deposit") {
+        signedAmount = amount;
+      } else if (flow.type === "withdrawal") {
+        signedAmount = -amount;
+      } else {
+        errors.push(`第 ${index + 1} 条资金流水类型无效`);
+        return;
+      }
+
+      const timeValue = flow.time || flow.date;
+      const time = timeValue ? Date.parse(timeValue) : NaN;
+
+      if (!Number.isFinite(time)) {
+        errors.push(`第 ${index + 1} 条资金流水缺少有效时间`);
+        return;
+      }
+
+      netCashFlow += signedAmount;
+
+      flows.push({
+        time,
+        signedAmount,
+        index
+      });
+    });
+
+    // 按时间排列交易
+    validTrades.sort((a, b) => {
+      return a.time - b.time || a.index - b.index;
+    });
+
+    // 交易表现曲线不受入金和出金影响
+    let adjustedEquity = initial;
+    let peak = initial;
     let maxDrawdown = 0;
     let maxDrawdownPercent = 0;
 
-    sorted.forEach(trade => {
-      const item = trade.calculated || trade;
-      const pnl = number(item.netPnl);
+    validTrades.forEach(trade => {
+      adjustedEquity += trade.pnl;
 
-      if (pnl === null) return;
+      peak = Math.max(peak, adjustedEquity);
 
-      equity += pnl;
-      peak = Math.max(peak, equity);
-
-      const drawdown = peak - equity;
-      const percent = peak > 0 ? drawdown / peak : null;
+      const drawdown = peak - adjustedEquity;
+      const percent = peak > 0
+        ? drawdown / peak
+        : null;
 
       maxDrawdown = Math.max(maxDrawdown, drawdown);
 
@@ -378,11 +463,22 @@
       }
     });
 
+    // 实际账户余额 = 初始资金 + 交易盈亏 + 净资金流水
+    const adjustedEndingEquity = initial + totalTradingPnl;
+    const endingEquity = adjustedEndingEquity + netCashFlow;
+
     return {
+      initialEquity: initial,
+      totalTradingPnl,
+      netCashFlow,
+      adjustedEndingEquity,
+      endingEquity,
       maxDrawdown,
       maxDrawdownPercent,
-      endingEquity: equity,
-      warning: "未调整资金存取款；正式账户回撤需纳入资金流水"
+      validTradeCount: validTrades.length,
+      validCashFlowCount: flows.length,
+      errors,
+      warning: "最大回撤根据资金流调整后的交易表现计算；不包含持仓中的浮动盈亏"
     };
   }
 
