@@ -1,3 +1,4 @@
+
 <!doctype html>
 <html lang="zh-CN">
 <head>
@@ -55,9 +56,21 @@ th:first-child,td:first-child{text-align:left}
 <body>
 <div id="app"></div>
 <div id="viewer" onclick="this.style.display='none'"><img id="viewerImg"></div>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
 <script src="config.js"></script>
+
+<!-- TradeGo 计算引擎 -->
+<script src="tradego-engine/trade-calculations.js"></script>
+
+<!-- 经纪商合约规格 -->
+<script src="broker-instruments.js"></script>
+
+<!-- 经纪商计算适配器 -->
+<script src="broker-calculation-adapter.js"></script>
+
+<!-- 网站主程序 -->
 <script src="app.js"></script>
 </body>
 </html>
