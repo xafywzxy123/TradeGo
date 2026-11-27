@@ -216,4 +216,27 @@ function close(actual, expected, message) {
   close(stats.averageR, 2, "Missing R should be excluded from average R");
 }
 
+// 手动毛盈亏应作为展示值，并用于计算净盈亏
+{
+  const result = calculateTrade({
+    symbol: "BTCUSD",
+    direction: "long",
+    entryPrice: 60000,
+    exitPrice: 60100,
+    initialStopLoss: 59900,
+    lots: 0.1,
+    quoteToAccountRate: 1,
+    manualGrossPnl: 12,
+    costs: {
+      commission: {
+        amount: 2,
+        included: false
+      }
+    }
+  });
+
+  close(result.grossPnl, 12, "Manual gross should be displayed");
+  close(result.netPnl, 10, "Manual gross should be used for net PnL");
+}
+
 console.log("TradeGo calculation tests completed.");
