@@ -251,7 +251,6 @@
     const avgWin = average(wins.map(t => t.netPnl));
     const avgLoss = average(losses.map(t => Math.abs(t.netPnl)));
 
-    // 连续盈利和连续亏损统计
     let currentStreakType = null;
     let currentStreakCount = 0;
     let maxConsecutiveWins = 0;
@@ -358,11 +357,12 @@
 
     let totalTradingPnl = 0;
     let netCashFlow = 0;
+    let excludedTradeCount = 0;
 
     const validTrades = [];
     const flows = [];
 
-    // 整理交易记录
+    // 只有净盈亏和有效平仓时间都存在的交易，才参与本次回撤计算
     (Array.isArray(trades) ? trades : []).forEach((trade, index) => {
       const item = trade && (trade.calculated || trade);
       const pnl = item ? number(item.netPnl) : null;
@@ -371,18 +371,19 @@
         return;
       }
 
-      totalTradingPnl += pnl;
-
       const time = trade && trade.exitTime
         ? Date.parse(trade.exitTime)
         : NaN;
 
       if (!Number.isFinite(time)) {
+        excludedTradeCount += 1;
         errors.push(
-          `第 ${index + 1} 笔交易缺少有效平仓时间，未参与回撤时间曲线`
+          `第 ${index + 1} 笔交易缺少有效平仓时间，已从本次回撤及盈亏计算中排除`
         );
         return;
       }
+
+      totalTradingPnl += pnl;
 
       validTrades.push({
         time,
@@ -433,7 +434,6 @@
       });
     });
 
-    // 按时间排列交易
     validTrades.sort((a, b) => {
       return a.time - b.time || a.index - b.index;
     });
@@ -446,7 +446,6 @@
 
     validTrades.forEach(trade => {
       adjustedEquity += trade.pnl;
-
       peak = Math.max(peak, adjustedEquity);
 
       const drawdown = peak - adjustedEquity;
@@ -464,7 +463,6 @@
       }
     });
 
-    // 实际账户余额 = 初始资金 + 交易盈亏 + 净资金流水
     const adjustedEndingEquity = initial + totalTradingPnl;
     const endingEquity = adjustedEndingEquity + netCashFlow;
 
@@ -477,9 +475,10 @@
       maxDrawdown,
       maxDrawdownPercent,
       validTradeCount: validTrades.length,
+      excludedTradeCount,
       validCashFlowCount: flows.length,
       errors,
-      warning: "最大回撤根据资金流调整后的交易表现计算；不包含持仓中的浮动盈亏"
+      warning: "最大回撤根据有效平仓时间的交易记录计算；无效时间交易已排除；不包含持仓中的浮动盈亏"
     };
   }
 
