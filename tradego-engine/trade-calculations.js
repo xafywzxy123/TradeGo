@@ -41,22 +41,25 @@
   };
 
   function number(value) {
-  if (
-    value === null ||
-    value === undefined ||
-    (typeof value === "string" && value.trim() === "")
-  ) {
-    return null;
-  }
-  const n = Number(value);
-  return Number.isFinite(n) ? n : null;
+    if (
+      value === null ||
+      value === undefined ||
+      (typeof value === "string" && value.trim() === "")
+    ) {
+      return null;
+    }
+
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
   }
 
   function getInstrument(symbol, overrides = {}) {
     const base = DEFAULT_INSTRUMENTS[symbol];
+
     if (!base) {
       return { ...overrides, symbol };
     }
+
     return { ...base, ...overrides };
   }
 
@@ -125,6 +128,7 @@
 
       if (item && item.included !== true) {
         const amount = number(item.amount);
+
         if (amount !== null) {
           totalCosts += amount;
         }
@@ -183,7 +187,14 @@
     const netResult = calculateNetPnl(trade, grossResult);
     const initialRisk = calculateInitialRisk(trade, instrument);
 
+    const manualGross = number(trade.manualGrossPnl);
+
+    const grossPnl = manualGross !== null
+      ? manualGross
+      : grossResult.value;
+
     const netPnl = netResult.value;
+
     const r = netPnl !== null && initialRisk !== null
       ? netPnl / initialRisk
       : null;
@@ -197,7 +208,7 @@
     }
 
     return {
-      grossPnl: grossResult.value,
+      grossPnl,
       netPnl,
       initialRisk,
       r,
