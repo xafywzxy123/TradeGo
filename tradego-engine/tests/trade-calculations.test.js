@@ -29,10 +29,10 @@ function close(actual, expected, message) {
     quoteToAccountRate: 1
   });
 
-  close(result.grossPnl, 1000, "XAUUSD gross PnL");
-  close(result.netPnl, 1000, "XAUUSD net PnL");
-  close(result.initialRisk, 1000, "XAUUSD initial risk");
-  close(result.r, 1, "XAUUSD R");
+  close(result.grossPnl, 1000);
+  close(result.netPnl, 1000);
+  close(result.initialRisk, 1000);
+  close(result.r, 1);
   assert.equal(result.result, "win");
 }
 
@@ -48,12 +48,12 @@ function close(actual, expected, message) {
     quoteToAccountRate: 1
   });
 
-  close(result.grossPnl, 10, "BTCUSD gross PnL");
-  close(result.initialRisk, 10, "BTCUSD initial risk");
-  close(result.r, 1, "BTCUSD R");
+  close(result.grossPnl, 10);
+  close(result.initialRisk, 10);
+  close(result.r, 1);
 }
 
-// 以太坊：价格下跌，空单盈利
+// 以太坊：空单盈利
 {
   const result = calculateTrade({
     symbol: "ETHUSD",
@@ -65,12 +65,12 @@ function close(actual, expected, message) {
     quoteToAccountRate: 1
   });
 
-  close(result.grossPnl, 10, "ETHUSD gross PnL");
-  close(result.initialRisk, 10, "ETHUSD initial risk");
+  close(result.grossPnl, 10);
+  close(result.initialRisk, 10);
   assert.equal(result.result, "win");
 }
 
-// 手续费：未包含的成本需要扣除
+// 手续费需要从毛盈亏中扣除
 {
   const result = calculateTrade({
     symbol: "BTCUSD",
@@ -87,11 +87,11 @@ function close(actual, expected, message) {
     }
   });
 
-  close(result.grossPnl, 10, "Gross before costs");
-  close(result.netPnl, 7, "Net after costs");
+  close(result.grossPnl, 10);
+  close(result.netPnl, 7);
 }
 
-// 手动录入净盈亏优先
+// 手动净盈亏优先
 {
   const result = calculateTrade({
     symbol: "BTCUSD",
@@ -104,11 +104,11 @@ function close(actual, expected, message) {
     manualNetPnl: -5
   });
 
-  close(result.netPnl, -5, "Manual net PnL");
+  close(result.netPnl, -5);
   assert.equal(result.result, "loss");
 }
 
-// 手动录入初始风险
+// 手动初始风险
 {
   const result = calculateTrade({
     symbol: "BTCUSD",
@@ -120,8 +120,8 @@ function close(actual, expected, message) {
     manualInitialRisk: 20
   });
 
-  close(result.initialRisk, 20, "Manual initial risk");
-  close(result.r, 0.5, "Manual risk R");
+  close(result.initialRisk, 20);
+  close(result.r, 0.5);
 }
 
 // 保本交易
@@ -136,11 +136,11 @@ function close(actual, expected, message) {
     quoteToAccountRate: 1
   });
 
-  close(result.netPnl, 0, "Breakeven PnL");
+  close(result.netPnl, 0);
   assert.equal(result.result, "flat");
 }
 
-// 缺少汇率时不允许错误计算
+// 缺少汇率时不计算
 {
   const result = calculateTrade({
     symbol: "BTCUSD",
@@ -155,7 +155,7 @@ function close(actual, expected, message) {
   assert.equal(result.initialRisk, null);
 }
 
-// 统计：盈利、亏损、保本
+// 基础统计：盈利、亏损、保本
 {
   const stats = summarize([
     { netPnl: 100, r: 2 },
@@ -185,7 +185,7 @@ function close(actual, expected, message) {
   close(result.maxDrawdownPercent, 40 / 1100);
 }
 
-// 空值不能被误判为手动输入的 0
+// 空值不能被误判成手动输入的 0
 {
   const result = calculateTrade({
     symbol: "BTCUSD",
@@ -200,23 +200,23 @@ function close(actual, expected, message) {
     manualInitialRisk: null
   });
 
-  close(result.grossPnl, 10, "Null manual gross should use calculated gross");
-  close(result.netPnl, 10, "Null manual net should use calculated net");
-  close(result.initialRisk, 10, "Null manual risk should use calculated risk");
-  close(result.r, 1, "Null manual values should preserve R");
+  close(result.grossPnl, 10);
+  close(result.netPnl, 10);
+  close(result.initialRisk, 10);
+  close(result.r, 1);
 }
 
-// 缺少 R 值的交易不能被当作 0R 纳入平均 R
+// 缺少 R 值的交易不参与平均 R
 {
   const stats = summarize([
     { netPnl: 100, r: 2 },
     { netPnl: -50, r: null }
   ]);
 
-  close(stats.averageR, 2, "Missing R should be excluded from average R");
+  close(stats.averageR, 2);
 }
 
-// 手动毛盈亏应作为展示值，并用于计算净盈亏
+// 手动毛盈亏用于净盈亏计算
 {
   const result = calculateTrade({
     symbol: "BTCUSD",
@@ -228,15 +228,79 @@ function close(actual, expected, message) {
     quoteToAccountRate: 1,
     manualGrossPnl: 12,
     costs: {
-      commission: {
-        amount: 2,
-        included: false
-      }
+      commission: { amount: 2, included: false }
     }
   });
 
-  close(result.grossPnl, 12, "Manual gross should be displayed");
-  close(result.netPnl, 10, "Manual gross should be used for net PnL");
+  close(result.grossPnl, 12);
+  close(result.netPnl, 10);
+}
+
+// 新增：最大连续盈利和最大连续亏损
+{
+  const stats = summarize([
+    { netPnl: 100 },
+    { netPnl: -50 },
+    { netPnl: -30 },
+    { netPnl: -20 },
+    { netPnl: 80 },
+    { netPnl: -10 },
+    { netPnl: -15 }
+  ]);
+
+  assert.equal(stats.maxConsecutiveWins, 1);
+  assert.equal(stats.maxConsecutiveLosses, 3);
+
+  assert.equal(stats.currentStreakType, "loss");
+  assert.equal(stats.currentStreakCount, 2);
+
+  assert.equal(stats.currentWinStreak, 0);
+  assert.equal(stats.currentLossStreak, 2);
+}
+
+// 新增：保本交易会中断连续盈亏
+{
+  const stats = summarize([
+    { netPnl: -10 },
+    { netPnl: -20 },
+    { netPnl: 0 },
+    { netPnl: -30 }
+  ]);
+
+  assert.equal(stats.maxConsecutiveLosses, 2);
+  assert.equal(stats.currentLossStreak, 1);
+  assert.equal(stats.currentStreakType, "loss");
+}
+
+// 新增：无效净盈亏不参与统计
+{
+  const stats = summarize([
+    { netPnl: 100 },
+    { netPnl: null },
+    { netPnl: "" },
+    { netPnl: "无效数据" },
+    { netPnl: -50 },
+    { netPnl: NaN }
+  ]);
+
+  assert.equal(stats.totalTrades, 2);
+  assert.equal(stats.winCount, 1);
+  assert.equal(stats.lossCount, 1);
+  assert.equal(stats.maxConsecutiveWins, 1);
+  assert.equal(stats.maxConsecutiveLosses, 1);
+}
+
+// 新增：calculated 内部的净盈亏也能正常统计
+{
+  const stats = summarize([
+    { calculated: { netPnl: 100, r: 2 } },
+    { calculated: { netPnl: -50, r: -1 } }
+  ]);
+
+  assert.equal(stats.totalTrades, 2);
+  assert.equal(stats.maxConsecutiveWins, 1);
+  assert.equal(stats.maxConsecutiveLosses, 1);
+  close(stats.averageR, 0.5);
 }
 
 console.log("TradeGo calculation tests completed.");
